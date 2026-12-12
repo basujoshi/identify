@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050b08"><title>BD Matrix | Admin</title>
+<style>
+:root{--bg:#050b08;--panel:#0a1710;--green:#20ff83;--muted:#8ca99a;--red:#ff435d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#10291b,#030705 55%);color:#eafff1;font:15px Arial,sans-serif;min-height:100vh}
+header{padding:22px 16px;text-align:center;border-bottom:1px solid #17472d}h1{color:var(--green);letter-spacing:2px;margin:4px;font-size:22px}header p{color:var(--muted);margin:7px}
+main{max-width:1000px;margin:24px auto;padding:0 14px}.panel{background:#09160f;border:1px solid #17472d;border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:0 10px 35px #0008}
+h2{color:var(--green);font-size:17px;margin:0 0 16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+input,textarea{width:100%;padding:13px;border:1px solid #24583a;background:#030a06;color:#eafff1;border-radius:9px;outline:none}textarea{min-height:90px;resize:vertical}input:focus,textarea:focus{border-color:var(--green)}
+button{border:0;border-radius:9px;padding:12px 17px;background:var(--green);color:#031108;font-weight:bold;cursor:pointer;margin:8px 6px 0 0}button.secondary{background:#183b28;color:#eafff1;border:1px solid #286443}button.danger{background:#481923;color:#fff}
+.note{color:var(--muted);font-size:13px;line-height:1.5}.status{margin:12px 0;padding:11px;border-radius:8px;background:#102719;color:var(--green);white-space:pre-wrap}
+.person{padding:13px;border:1px solid #1a4930;border-radius:10px;margin:10px 0;display:flex;gap:12px;align-items:flex-start}.person img{width:58px;height:58px;object-fit:cover;border-radius:9px;background:#14251b}.person .info{flex:1;min-width:0;overflow-wrap:anywhere}.person strong{color:var(--green)}.hidden{display:none!important}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.panel{padding:15px}.person{flex-wrap:wrap}}
+</style></head>
+<body>
+<header><h1>B.D. MATRIX SMART IDENTITY</h1><p>SECURE ADMIN CONTROL PANEL</p></header>
+<main>
+<section class="panel" id="loginPanel"><h2>Admin Google Login</h2><p class="note">Only the authorized administrator can manage identity records.</p><button id="loginBtn">Sign in with Google</button><div id="loginStatus" class="status">Not signed in.</div></section>
+<div id="app" class="hidden">
+<section class="panel"><h2>Admin Session</h2><div id="who" class="note"></div><button class="secondary" id="logoutBtn">Sign out</button></section>
+<section class="panel"><h2>Add / Edit Person Details</h2>
+<form id="personForm">
+<input type="hidden" id="personId">
+<div class="grid">
+<input id="fullName" placeholder="Full name" required>
+<input id="email" type="email" placeholder="Gmail / Email">
+<input id="phone" placeholder="Phone number">
+<input id="address" placeholder="Full address">
+<input id="occupation" placeholder="Work / Occupation">
+<input id="photo" type="url" placeholder="Photo URL (https://...)">
+</div>
+<p><textarea id="about" placeholder="About this person / notes"></textarea></p>
+<button type="submit">Save Person</button><button type="button" class="secondary" id="clearBtn">Clear Form</button>
+</form><div id="formStatus" class="status">Ready.</div>
+<p class="note">Biometric enrollment is not performed by this HTML page. A secure WebAuthn backend must be connected before fingerprint matching can be enabled.</p>
+</section>
+<section class="panel"><h2>Saved People</h2><div id="peopleList" class="note">Sign in to load records.</div></section>
+</div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBU-X1LRydwdsKhr8Butdv5biOJ9pagXqU",
+  authDomain: "data-check-9665.firebaseapp.com",
+  databaseURL: "https://data-check-9665-default-rtdb.firebaseio.com",
+  projectId: "data-check-9665",
+  storageBucket: "data-check-9665.firebasestorage.app",
+  messagingSenderId: "225522834571",
+  appId: "1:225522834571:web:ec05a155ac00428c96c88e",
+  measurementId: "G-HVJ6LX62S0"
+};
+const ADMIN_EMAIL="joshibasu12345@gmail.com";
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(), db=firebase.database();
+const $=id=>document.getElementById(id);
+let currentUser=null, peopleRef=null;
+function status(id,msg){$(id).textContent=msg}
+$("loginBtn").onclick=async()=>{try{const p=new firebase.auth.GoogleAuthProvider();await auth.signInWithPopup(p)}catch(e){status("loginStatus",e.message)}};
+$("logoutBtn").onclick=()=>auth.signOut();
+auth.onAuthStateChanged(async user=>{
+ currentUser=user;
+ if(user && (user.email||"").toLowerCase()===ADMIN_EMAIL){
+  $("loginPanel").classList.add("hidden");$("app").classList.remove("hidden");$("who").textContent="Signed in as "+user.email;
+  loadPeople();
+ }else{
+  $("app").classList.add("hidden");$("loginPanel").classList.remove("hidden");
+  if(user){await auth.signOut();status("loginStatus","ACCESS DENIED — admin email only.");}
+ }
+});
+function loadPeople(){
+ if(peopleRef) peopleRef.off();
+ peopleRef=db.ref("people");
+ peopleRef.on("value",snap=>{
+  const data=snap.val()||{};const entries=Object.entries(data);
+  $("peopleList").innerHTML=entries.length?"":"No records saved yet.";
+  entries.forEach(([id,p])=>{
+   const el=document.createElement("div");el.className="person";
+   const img=document.createElement("img");img.src=p.photo||"";img.alt="Photo";img.onerror=()=>img.style.display="none";
+   const info=document.createElement("div");info.className="info";
+   const title=document.createElement("strong");title.textContent=p.name||"Unnamed";
+   const detail=document.createElement("div");detail.className="note";detail.textContent=[p.email,p.phone,p.address,p.occupation,p.about].filter(Boolean).join(" • ");
+   const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit";edit.onclick=()=>editPerson(id,p);
+   const del=document.createElement("button");del.className="danger";del.textContent="Delete";del.onclick=()=>deletePerson(id);
+   info.append(title,detail,edit,del);el.append(img,info);$("peopleList").append(el);
+  });
+ });
+}
+function editPerson(id,p){$("personId").value=id;$("fullName").value=p.name||"";$("email").value=p.email||"";$("phone").value=p.phone||"";$("address").value=p.address||"";$("occupation").value=p.occupation||"";$("photo").value=p.photo||"";$("about").value=p.about||"";window.scrollTo({top:0,behavior:"smooth"});}
+function clearForm(){$("personForm").reset();$("personId").value="";}
+$("clearBtn").onclick=clearForm;
+$("personForm").onsubmit=async e=>{
+ e.preventDefault();if(!currentUser||currentUser.email.toLowerCase()!==ADMIN_EMAIL)return status("formStatus","Access denied.");
+ const id=$("personId").value||db.ref("people").push().key;
+ const record={name:$("fullName").value.trim(),email:$("email").value.trim(),phone:$("phone").value.trim(),address:$("address").value.trim(),occupation:$("occupation").value.trim(),photo:$("photo").value.trim(),about:$("about").value.trim(),updatedAt:Date.now()};
+ try{await db.ref("people/"+id).set(record);status("formStatus","Saved successfully. Person ID: "+id);clearForm()}catch(err){status("formStatus","Save failed: "+err.message)}
+};
+async function deletePerson(id){if(!confirm("Delete this person's record?"))return;try{await db.ref("people/"+id).remove()}catch(e){alert(e.message)}}
+</script></body></html>

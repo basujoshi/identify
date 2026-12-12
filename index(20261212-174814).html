@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050b08"><title>BD Matrix | Identity Verify</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 20%,#123321,#030705 65%);color:#eafff1;font-family:Arial,sans-serif;display:grid;place-items:center;padding:18px}
+.wrap{width:min(560px,100%);text-align:center;background:#09160f;border:1px solid #1b5735;border-radius:20px;padding:26px;box-shadow:0 15px 50px #0009}
+h1{color:#20ff83;font-size:22px;letter-spacing:2px;margin:0 0 8px}.sub{color:#8ca99a;font-size:13px;letter-spacing:1px}
+.scanner{width:170px;height:170px;border:2px solid #20ff83;border-radius:50%;margin:28px auto;display:grid;place-items:center;box-shadow:0 0 25px #20ff8340;position:relative}
+.scanner:before{content:"";position:absolute;inset:12px;border:1px dashed #20ff83;border-radius:50%;animation:spin 12s linear infinite}
+svg{width:86px;height:86px;stroke:#20ff83;fill:none;stroke-width:1.8}
+@keyframes spin{to{transform:rotate(360deg)}}
+button{width:100%;padding:15px;border:0;border-radius:10px;background:#20ff83;color:#031108;font-weight:bold;font-size:15px;cursor:pointer}
+.status{margin:20px 0 10px;padding:15px;border-radius:12px;background:#102719;color:#20ff83;font-weight:bold;letter-spacing:1px}
+.status.bad{background:#39131b;color:#ff5368}.status.wait{background:#27230e;color:#ffd65a}
+.details{display:none;text-align:left;margin-top:18px;padding:16px;border:1px solid #23563a;border-radius:12px;overflow-wrap:anywhere}.details h2{color:#20ff83;margin:0 0 12px}.details p{margin:8px 0;color:#d7e9dd}.details img{width:100px;height:100px;object-fit:cover;border-radius:12px;display:none}
+.small{font-size:12px;color:#8ca99a;line-height:1.55;margin-top:18px}
+</style></head>
+<body><main class="wrap">
+<h1>B.D. MATRIX SMART IDENTITY</h1><div class="sub">BIOMETRIC IDENTITY VERIFICATION</div>
+<div class="scanner"><svg viewBox="0 0 100 100"><path d="M50 15c-19 0-34 15-34 34M50 25c-13 0-24 11-24 24M50 35c-8 0-14 6-14 14M50 15c19 0 34 15 34 34M50 25c13 0 24 11 24 24M50 35c8 0 14 6 14 14M50 45v37M40 55v19M60 55v19M30 55c0 16 8 27 20 31M70 55c0 16-8 27-20 31"/></svg></div>
+<button id="verifyBtn">VERIFY WITH PHONE FINGERPRINT / PASSKEY</button>
+<div id="status" class="status">READY — WAITING FOR VERIFICATION</div>
+<section id="details" class="details"><h2>IDENTITY DETAILS</h2><img id="photo" alt="Person photo"><p><b>Name:</b> <span id="name"></span></p><p><b>Address:</b> <span id="address"></span></p><p><b>Email:</b> <span id="email"></span></p><p><b>Phone:</b> <span id="phone"></span></p><p><b>Work:</b> <span id="occupation"></span></p><p><b>About:</b> <span id="about"></span></p></section>
+<p class="small">IMPORTANT: This page needs a secure WebAuthn verification backend to verify a registered person's passkey and safely return their record. A browser-only page cannot identify an arbitrary fingerprint or securely decide a match. No personal details are fetched or displayed until that backend is connected.</p>
+</main>
+<script>
+/*
+  BACKEND CONTRACT (required):
+  POST /api/verify/options  -> WebAuthn PublicKeyCredentialRequestOptions JSON
+  POST /api/verify/complete -> { assertion, verified:true, person:{name,address,email,phone,occupation,about,photo} }
+  The backend MUST verify challenge, origin, RP ID, signature, credential ownership,
+  and authorization before returning person details. Do not trust a client-side "match" flag.
+*/
+const API_BASE=""; // Example: https://your-secure-backend.example.com
+const $=id=>document.getElementById(id);
+function setStatus(msg,kind=""){ $("status").textContent=msg;$("status").className="status "+kind;}
+function b64urlToBytes(s){const pad="=".repeat((4-s.length%4)%4);const raw=atob((s+pad).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,c=>c.charCodeAt(0));}
+function bytesToB64url(buf){return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
+function decodeOptions(o){o.challenge=b64urlToBytes(o.challenge);if(o.allowCredentials)o.allowCredentials=o.allowCredentials.map(c=>({...c,id:b64urlToBytes(c.id)}));return o;}
+function encodeAssertion(c){return {id:c.id,rawId:bytesToB64url(c.rawId),type:c.type,response:{authenticatorData:bytesToB64url(c.response.authenticatorData),clientDataJSON:bytesToB64url(c.response.clientDataJSON),signature:bytesToB64url(c.response.signature),userHandle:c.response.userHandle?bytesToB64url(c.response.userHandle):null}};}
+$("verifyBtn").onclick=async()=>{
+ $("details").style.display="none";
+ if(!window.isSecureContext){setStatus("HTTPS REQUIRED — OPEN THIS WEBSITE USING HTTPS","bad");return;}
+ if(!window.PublicKeyCredential||!navigator.credentials){setStatus("THIS DEVICE OR BROWSER DOES NOT SUPPORT PASSKEYS","bad");return;}
+ if(!API_BASE){setStatus("BACKEND NOT CONNECTED — REAL FINGERPRINT MATCHING IS NOT ACTIVE","bad");return;}
+ try{
+  setStatus("REQUESTING SECURE VERIFICATION...","wait");
+  const optRes=await fetch(API_BASE+"/api/verify/options",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  if(!optRes.ok)throw new Error("Could not start verification.");
+  const options=decodeOptions(await optRes.json());
+  const assertion=await navigator.credentials.get({publicKey:options});
+  setStatus("VERIFYING BIOMETRIC SIGNATURE...","wait");
+  const res=await fetch(API_BASE+"/api/verify/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({assertion:encodeAssertion(assertion)})});
+  const result=await res.json();
+  if(!res.ok||!result.verified||!result.person)throw new Error("NO MATCH");
+  const p=result.person;
+  ["name","address","email","phone","occupation","about"].forEach(k=>$(k).textContent=p[k]||"Not provided");
+  if(p.photo){$("photo").src=p.photo;$("photo").style.display="block"}else{$("photo").style.display="none"}
+  $("details").style.display="block";setStatus("✓ GREEN SIGNAL — MATCH VERIFIED","");
+ }catch(e){setStatus("✕ RED SIGNAL — NO MATCH"+(e.message&&e.message!=="NO MATCH"?" • "+e.message:""),"bad");}
+};
+</script></body></html>
