@@ -113,16 +113,16 @@ onAuthStateChanged(auth, user => {
         <div class="user-card">
           ${u.photoURL ? `<img src="${escapeHtml(u.photoURL)}" referrerpolicy="no-referrer" alt="Google profile photo">` : `<div style="width:58px;height:58px;border-radius:50%;background:#eaf1ff;display:grid;place-items:center;font-size:25px">👤</div>`}
           <div class="details">
-            <b>${escapeHtml(u.name || "Name unavailable")}</b>
+            <b>${escapeHtml(u.name || (u.email || "Google User").split("@")[0])}</b>
             <div>Gmail: ${escapeHtml(u.email || "Unavailable")}</div>
             <div>Provider: ${escapeHtml(u.provider || "Google")}</div>
           </div>
         </div>
         <div class="details" style="margin-top:12px">
           <div><b>Firebase UID:</b> ${escapeHtml(u.uid || "Unavailable")}</div>
-          <div><b>Last Login:</b> ${u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString("hi-IN") : "Unavailable"}</div>
-          <div><b>Account Created:</b> ${escapeHtml(u.authCreatedAt || "Unavailable")}</div>
-          <div><b>Firebase Auth Last Sign-in:</b> ${escapeHtml(u.authLastSignInAt || "Unavailable")}</div>
+          <div><b>Last Login:</b> ${u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString("hi-IN") : "पुराना रिकॉर्ड — अगली बार Google Login करें"}</div>
+          <div><b>Account Created:</b> ${escapeHtml(u.accountCreatedAt || "Firebase Auth में उपलब्ध नहीं")}</div>
+          <div><b>Firebase Auth Last Sign-in:</b> ${escapeHtml(u.authLastSignInAt || "अगली Login पर अपडेट होगा")}</div>
         </div>
       </article>`).join("") : '<div class="empty">अभी किसी user ने updated website पर Google Login नहीं किया है।</div>';
   }, error => {
