@@ -61,7 +61,7 @@ main{max-width:1120px;margin:24px auto;padding:0 16px}.hero{background:#fff;bord
   </section>
 
   <section>
-    <p class="muted" data-i18n="feedNote">सभी Users की Public पोस्ट यहाँ दिखाई देंगी।</p><div class="toolbar">
+    <p class="muted" data-i18n="feedNote">सभी Users की Public पोस्ट यहाँ दिखाई देंगी।</p><div id="feedCount" class="hint" aria-live="polite">लोड हो रहा है...</div><div class="toolbar">
       <input id="search" data-i18n-placeholder="searchPlaceholder" placeholder="शायरी या कहानी खोजें...">
       <select id="categoryFilter"><option value="" data-i18n="allCategories">सभी Category</option><option value="Love" data-cat="love">Love</option><option value="Dard" data-cat="pain">Dard</option><option value="Dosti" data-cat="friendship">Dosti</option><option value="Motivational" data-cat="motivational">Motivational</option><option value="Life" data-cat="life">Life</option><option value="प्रेरणादायक" data-cat="inspiring">प्रेरणादायक</option><option value="अन्य" data-cat="other">अन्य</option></select>
     </div>
@@ -256,23 +256,42 @@ onValue(ref(db, "settings/publishingMode"), snap => {
   $("submitBtn").disabled = true;
 });
 
+// Read the complete publicPosts node: intentionally no limitToLast()/limitToFirst() query.
 onValue(ref(db, "publicPosts"), snap => {
   allPosts = [];
-  snap.forEach(child => allPosts.push({id:child.key, ...child.val()}));
-  allPosts.sort((a,b) => (b.createdAt || 0) - (a.createdAt || 0));
+  if (snap.exists()) {
+    snap.forEach(child => {
+      const value = child.val();
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        allPosts.push({ ...value, id: child.key });
+      }
+    });
+  }
+  allPosts.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+  console.info("[B.D. Shayari & Katha] Public posts loaded:", allPosts.length);
   renderPosts();
 }, error => {
-  $("posts").innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+  console.error("Public posts read failed:", error);
+  $("posts").innerHTML = `<div class="empty">Firebase error: ${escapeHtml(error.message)}</div>`;
+  if ($("feedCount")) $("feedCount").textContent = "Public पोस्ट लोड नहीं हुईं — Firebase Rules जाँचें।";
 });
 
 function renderPosts() {
   const term = $("search").value.trim().toLowerCase();
   const category = $("categoryFilter").value;
-  const visible = allPosts.filter(p =>
-    (currentView === "all" || p.kind === currentView) &&
-    (!category || p.category === category) &&
-    (!term || [p.title,p.body,p.authorName,p.category].join(" ").toLowerCase().includes(term))
-  );
+  const visible = allPosts.filter(p => {
+    const searchable = [p.title, p.body, p.authorName, p.authorEmail, p.category]
+      .map(value => value == null ? "" : String(value)).join(" ").toLowerCase();
+    return (currentView === "all" || p.kind === currentView) &&
+      (!category || p.category === category) &&
+      (!term || searchable.includes(term));
+  });
+
+  const count = $("feedCount");
+  if (count) {
+    count.textContent = `कुल Public पोस्ट: ${allPosts.length} · अभी दिखाई दे रही हैं: ${visible.length}`;
+  }
+
   $("posts").innerHTML = visible.length ? visible.map(p => `
     <article class="post">
       <span class="tag">${p.kind === "shayari" ? tr("shayariTag") : tr("storyTag")} · ${escapeHtml(p.category || tr("other"))}</span>
@@ -280,9 +299,9 @@ function renderPosts() {
       <div class="bodytext">${escapeHtml(p.body || "")}</div>
       <div class="meta" style="display:flex;align-items:center;gap:9px;margin-top:14px">
         ${p.authorPhoto ? `<img src="${escapeHtml(p.authorPhoto)}" alt="Writer" referrerpolicy="no-referrer" style="width:38px;height:38px;border-radius:50%;object-fit:cover">` : `<span style="width:38px;height:38px;border-radius:50%;background:#e8f0ff;display:grid;place-items:center">👤</span>`}
-        <span><b>${escapeHtml(p.authorName || "लेखक")}</b><br><small>${escapeHtml(p.authorEmail || "")} · ${p.createdAt ? new Date(p.createdAt).toLocaleString("hi-IN") : ""}</small></span>
+        <span><b>${escapeHtml(p.authorName || "लेखक")}</b><br><small>${escapeHtml(p.authorEmail || "")} · ${p.createdAt ? new Date(Number(p.createdAt)).toLocaleString("hi-IN") : ""}</small></span>
       </div>
-      <div class="actions"><button data-share="${p.id}">${tr("share")}</button><button data-copy="${p.id}">${tr("copy")}</button></div>
+      <div class="actions"><button data-share="${escapeHtml(p.id)}">${tr("share")}</button><button data-copy="${escapeHtml(p.id)}">${tr("copy")}</button></div>
     </article>`).join("") : `<div class="empty">${tr("noPosts")}</div>`;
 }
 $("posts").addEventListener("click", async e => {
