@@ -41,18 +41,18 @@ main{max-width:1120px;margin:24px auto;padding:0 16px}.hero{background:#fff;bord
     <h2 data-i18n="writeTitle">अपनी रचना लिखें</h2>
     <div id="loginNotice" class="notice">पोस्ट करने के लिए किसी भी Google Account से Login करें।</div>
     <form id="postForm" class="form">
-      <label data-i18n="postType">रचना का प्रकार
+      <label><span data-i18n="postType">रचना का प्रकार</span>
         <select id="kind" required><option value="shayari" data-i18n="shayari">शायरी</option><option value="katha" data-i18n="stories">कथा / कहानी</option></select>
       </label>
-      <label data-i18n="title">शीर्षक
+      <label><span data-i18n="title">शीर्षक</span>
         <input id="postTitle" maxlength="100" minlength="2" required data-i18n-placeholder="titlePlaceholder" placeholder="अपनी रचना का शीर्षक">
       </label>
-      <label data-i18n="category">Category
+      <label><span data-i18n="category">Category</span>
         <select id="category">
           <option value="Love" data-cat="love">Love</option><option value="Dard" data-cat="pain">Dard</option><option value="Dosti" data-cat="friendship">Dosti</option><option value="Motivational" data-cat="motivational">Motivational</option><option value="Life" data-cat="life">Life</option><option value="प्रेरणादायक" data-cat="inspiring">प्रेरणादायक</option><option value="अन्य" data-cat="other">अन्य</option>
         </select>
       </label>
-      <label data-i18n="yourWriting">आपकी शायरी / कहानी
+      <label><span data-i18n="yourWriting">आपकी शायरी / कहानी</span>
         <textarea id="postBody" minlength="10" maxlength="12000" required data-i18n-placeholder="bodyPlaceholder" placeholder="यहाँ अपनी पूरी रचना लिखें..."></textarea>
       </label>
       <button class="primary" id="submitBtn" type="submit" disabled data-i18n="loginToPost">पहले Google Login करें</button>
@@ -144,6 +144,11 @@ function applyLanguage() {
   $("submitBtn").textContent = !currentUser ? tr("loginToPost") : publishingMode === "auto" ? tr("submitAuto") : tr("submitApproval");
   renderPosts();
 }
+$("languageSelect").addEventListener("change", e => {
+  currentLanguage = LANG[e.target.value] ? e.target.value : "hi";
+  localStorage.setItem("bdsk-language", currentLanguage);
+  applyLanguage();
+});
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -168,12 +173,6 @@ const provider = new GoogleAuthProvider();
 provider.setCustomParameters({prompt:"select_account"});
 
 const $ = id => document.getElementById(id);
-
-$("languageSelect").addEventListener("change", e => {
-  currentLanguage = LANG[e.target.value] ? e.target.value : "hi";
-  localStorage.setItem("bdsk-language", currentLanguage);
-  applyLanguage();
-});
 let currentUser = null;
 let allPosts = [];
 let currentView = "all";
@@ -199,8 +198,7 @@ function getGoogleProfile(user) {
     photoURL: user?.photoURL || google.photoURL || ""
   };
 }
-
-async function login() {
+\nasync function login() {
   try { await signInWithPopup(auth, provider); }
   catch (error) { toast(tr("loginError") + error.message); }
 }
@@ -279,7 +277,7 @@ function renderPosts() {
         <span><b>${escapeHtml(p.authorName || "लेखक")}</b><br><small>${escapeHtml(p.authorEmail || "")} · ${p.createdAt ? new Date(p.createdAt).toLocaleString("hi-IN") : ""}</small></span>
       </div>
       <div class="actions"><button data-share="${p.id}">${tr("share")}</button><button data-copy="${p.id}">${tr("copy")}</button></div>
-    </article>`).join("") : '<div class="empty">${tr("noPosts")}</div>';
+    </article>`).join("") : `<div class="empty">${tr("noPosts")}</div>`;
 }
 $("posts").addEventListener("click", async e => {
   const share = e.target.closest("[data-share]");
