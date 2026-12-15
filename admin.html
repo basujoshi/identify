@@ -33,7 +33,8 @@ button{border:0;border-radius:10px;padding:10px 14px;font-weight:750;cursor:poin
     </div>
     <div class="box">
       <h2 style="margin:0 0 5px">Google Login Users</h2>
-      <div class="muted">जिन लोगों ने इस updated website पर Google Login किया है, उनकी profile और latest login details यहाँ दिखेंगी।</div>
+      <div class="muted">यहाँ केवल वे Google accounts दिखेंगे जिन्होंने Index website पर सफलतापूर्वक Login किया और अपना profile Firebase में save किया। एक UID = एक account entry.</div>
+      <input id="userSearch" type="search" placeholder="Name, Gmail या UID खोजें..." style="width:100%;padding:12px;border:1px solid #d5deeb;border-radius:11px;font:inherit;margin-top:12px">
       <div id="userCount" class="notice">Users लोड हो रहे हैं...</div>
     </div>
     <div id="users"><div class="empty">Users लोड हो रहे हैं...</div></div>
@@ -83,32 +84,42 @@ function stopListeners() {
   if (stopMode) { stopMode(); stopMode = null; }
   if (stopUsers) { stopUsers(); stopUsers = null; }
 }
-onAuthStateChanged(auth, user => {
+onAuthStateChanged(auth, async user => {
   stopListeners();
   if (!user) {
     $("dashboard").hidden = true;
     $("login").hidden = false;
     $("state").textContent = "Admin access के लिए Google Login करें।";
+    if ($("userSearch")) $("userSearch").value = "";
+    $("users").innerHTML = '<div class="empty">Admin Login के बाद users दिखाई देंगे।</div>';
+    $("userCount").textContent = "Users लोड नहीं हुए हैं।";
     return;
   }
-  if ((user.email || "").toLowerCase() !== ADMIN_EMAIL || !user.emailVerified) {
+  const isGoogleAccount = (user.providerData || []).some(p => p.providerId === "google.com");
+  const verifiedEmail = Boolean(user.email && user.emailVerified);
+  const normalizedEmail = String(user.email || "").trim().toLowerCase();
+
+  if (!isGoogleAccount || !verifiedEmail || normalizedEmail !== ADMIN_EMAIL) {
     $("dashboard").hidden = true;
-    $("login").hidden = true;
-    $("state").textContent = "Access Denied: केवल verified " + ADMIN_EMAIL + " से Admin Panel खुलेगा।";
-    signOut(auth);
+    $("login").hidden = false;
+    $("state").textContent = "Access Denied: Firebase द्वारा verified Google account " + ADMIN_EMAIL + " से ही Admin Panel खुलेगा।";
+    try { await signOut(auth); } catch (_) {}
     return;
   }
 
   $("login").hidden = true;
-  $("state").textContent = "Verified Admin: " + user.email;
+  $("state").textContent = "✓ Firebase verified Google Admin: " + user.email;
   $("dashboard").hidden = false;
 
-  stopUsers = onValue(ref(db,"users"), snap => {
-    const users = [];
-    snap.forEach(child => users.push({uid: child.key, ...child.val()}));
-    users.sort((a,b) => (b.lastLoginAt || 0) - (a.lastLoginAt || 0));
-    $("userCount").textContent = `Total Google Login Users: ${users.length}`;
-    $("users").innerHTML = users.length ? users.map(u => `
+  let allUsers = [];
+  const renderUsers = () => {
+    const term = ($("userSearch")?.value || "").trim().toLowerCase();
+    const filtered = allUsers.filter(u => {
+      const haystack = [u.name, u.email, u.uid, u.provider].map(v => String(v || "")).join(" ").toLowerCase();
+      return !term || haystack.includes(term);
+    });
+    $("userCount").textContent = `Total saved Google users: ${allUsers.length} · Showing: ${filtered.length}`;
+    $("users").innerHTML = filtered.length ? filtered.map(u => `
       <article class="card">
         <div class="user-card">
           ${u.photoURL ? `<img src="${escapeHtml(u.photoURL)}" referrerpolicy="no-referrer" alt="Google profile photo">` : `<div style="width:58px;height:58px;border-radius:50%;background:#eaf1ff;display:grid;place-items:center;font-size:25px">👤</div>`}
@@ -120,14 +131,28 @@ onAuthStateChanged(auth, user => {
         </div>
         <div class="details" style="margin-top:12px">
           <div><b>Firebase UID:</b> ${escapeHtml(u.uid || "Unavailable")}</div>
-          <div><b>Last Login:</b> ${u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString("hi-IN") : "पुराना रिकॉर्ड — अगली बार Google Login करें"}</div>
+          <div><b>Last Login:</b> ${u.lastLoginAt ? new Date(Number(u.lastLoginAt)).toLocaleString("hi-IN") : "पुराना रिकॉर्ड — अगली बार Login पर अपडेट होगा"}</div>
           <div><b>Account Created:</b> ${escapeHtml(u.accountCreatedAt || "Firebase Auth में उपलब्ध नहीं")}</div>
           <div><b>Firebase Auth Last Sign-in:</b> ${escapeHtml(u.authLastSignInAt || "अगली Login पर अपडेट होगा")}</div>
         </div>
-      </article>`).join("") : '<div class="empty">अभी किसी user ने updated website पर Google Login नहीं किया है।</div>';
+      </article>`).join("") : '<div class="empty">इस खोज से कोई user नहीं मिला।</div>';
+  };
+  $("userSearch").oninput = renderUsers;
+
+  stopUsers = onValue(ref(db,"users"), snap => {
+    allUsers = [];
+    snap.forEach(child => {
+      const value = child.val() || {};
+      // Only include real Google profile records saved by the Index login flow.
+      if (value.uid === child.key && value.email && value.provider === "Google") {
+        allUsers.push({ ...value, uid: child.key });
+      }
+    });
+    allUsers.sort((a,b) => Number(b.lastLoginAt || 0) - Number(a.lastLoginAt || 0));
+    renderUsers();
   }, error => {
     $("userCount").textContent = "Users read error: " + error.message;
-    $("users").innerHTML = '<div class="empty">User details नहीं पढ़ सके। Database Rules जाँचें।</div>';
+    $("users").innerHTML = '<div class="empty">User details नहीं पढ़ सके। Firebase Rules में users read केवल Admin को allow होना चाहिए।</div>';
   });
 
   stopMode = onValue(ref(db,"settings/publishingMode"), snap => {
