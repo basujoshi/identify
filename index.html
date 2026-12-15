@@ -44,14 +44,14 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import { getDatabase, ref, push, set, onValue, query, orderByChild, equalTo } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBU-X1LRydwdsKhr8Butdv5biOJ9pagXqU",
-  authDomain: "data-check-9665.firebaseapp.com",
-  databaseURL: "https://data-check-9665-default-rtdb.firebaseio.com",
-  projectId: "data-check-9665",
-  storageBucket: "data-check-9665.firebasestorage.app",
-  messagingSenderId: "225522834571",
-  appId: "1:225522834571:web:ec05a155ac00428c96c88e",
-  measurementId: "G-HVJ6LX62S0"
+  apiKey: "AIzaSyDiBW9Je14ihjHnOPbFhMVvBiXfJGTj8DA",
+  authDomain: "hotel-a9b15.firebaseapp.com",
+  databaseURL: "https://hotel-a9b15-default-rtdb.firebaseio.com",
+  projectId: "hotel-a9b15",
+  storageBucket: "hotel-a9b15.firebasestorage.app",
+  messagingSenderId: "515318105630",
+  appId: "1:515318105630:web:88e1497bfe51e02aae500f",
+  measurementId: "G-G0YWJ3NXWY"
 };
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getDatabase(app), provider=new GoogleAuthProvider();
 provider.setCustomParameters({prompt:"select_account"});
