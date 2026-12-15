@@ -79,7 +79,7 @@ main{max-width:1120px;margin:24px auto;padding:0 16px}.hero{background:#fff;bord
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getDatabase, ref, push, set, onValue, query, orderByChild, equalTo } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getDatabase, ref, push, set, update, onValue, query, orderByChild, equalTo } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDiBW9Je14ihjHnOPbFhMVvBiXfJGTj8DA",
@@ -128,6 +128,17 @@ onAuthStateChanged(auth, user => {
     $("authArea").innerHTML = `<span style="font-size:13px;margin-right:8px">${escapeHtml(user.displayName || user.email)}</span><button id="logoutBtn">Logout</button>`;
     $("logoutBtn").onclick = async () => { try { await signOut(auth); } catch(e) { toast(e.message); } };
     $("loginNotice").textContent = `Login: ${user.email} · अब आप अपनी रचना भेज सकते हैं।`;
+    // Keep the user's own Google profile and latest login information in Realtime Database.
+    update(ref(db, "users/" + user.uid), {
+      uid: user.uid,
+      name: user.displayName || "",
+      email: user.email || "",
+      photoURL: user.photoURL || "",
+      provider: "google.com",
+      lastLoginAt: Date.now(),
+      authCreatedAt: user.metadata?.creationTime || "",
+      authLastSignInAt: user.metadata?.lastSignInTime || ""
+    }).catch(error => console.warn("User profile save failed:", error));
     $("submitBtn").disabled = !modeLoaded;
     loadMyPosts();
   } else {
@@ -219,6 +230,7 @@ $("postForm").addEventListener("submit", async event => {
     uid: currentUser.uid,
     authorName: currentUser.displayName || "लेखक",
     authorEmail: currentUser.email || "",
+    authorPhoto: currentUser.photoURL || "",
     kind: $("kind").value,
     category: $("category").value,
     title, body,
