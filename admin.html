@@ -1,32 +1,168 @@
 <!DOCTYPE html>
-<html lang="hi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102a56"><title>B.D. Shayari & Katha — Admin</title>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102a56">
+<title>B.D. Shayari & Katha — Admin</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6fc;color:#172033;font-family:system-ui,"Noto Sans Devanagari",sans-serif}header{background:linear-gradient(120deg,#102a56,#2563eb);color:white;padding:22px max(16px,calc((100% - 1050px)/2))}.brand{font-size:22px;font-weight:850}main{max-width:1050px;margin:24px auto;padding:0 15px}.box,.card{background:white;border:1px solid #e1e8f2;border-radius:17px;padding:19px;margin-bottom:15px}.muted{color:#64748b;font-size:13px}.row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.card h3{margin:10px 0}.body{white-space:pre-wrap;line-height:1.8;overflow-wrap:anywhere}.tag{background:#eaf1ff;color:#1d4ed8;border-radius:30px;padding:5px 10px;font-size:12px;font-weight:800}button{border:0;border-radius:10px;padding:10px 14px;font-weight:750;cursor:pointer;background:#eaf1ff;color:#16366c}button.good{background:#dcfce7;color:#166534}button.bad{background:#fee2e2;color:#991b1b}button.primary{background:#2563eb;color:white}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.notice{padding:13px;background:#eff6ff;border-radius:11px;color:#1e40af}.empty{padding:28px;text-align:center;color:#64748b}.danger{color:#b91c1c}
-</style></head><body><header><div class="brand">🔐 B.D. Shayari & Katha — Admin Panel</div><div class="muted" style="color:#dbeafe">केवल अधिकृत Admin के लिए</div></header><main>
-<div class="box"><div class="row"><div><h2 style="margin:0 0 5px">Admin Login</h2><div class="muted">Authorized Gmail: joshibasu12345@gmail.com</div></div><button id="login">Google Login</button></div><div id="state" class="notice" style="margin-top:15px">Admin access के लिए Google Login करें।</div></div>
-<section id="dashboard" hidden><div class="box row"><div><h2 style="margin:0">Pending Submissions</h2><div class="muted">Approve करने पर रचना public page पर दिखेगी।</div></div><button id="logout">Logout</button></div><div id="pending"><div class="empty">लोड हो रहा है...</div></div></section>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fc;color:#172033;font-family:system-ui,"Noto Sans Devanagari",sans-serif}
+header{background:linear-gradient(120deg,#102a56,#2563eb);color:#fff;padding:22px max(16px,calc((100% - 1050px)/2))}.brand{font-size:22px;font-weight:850}
+main{max-width:1050px;margin:24px auto;padding:0 15px}.box,.card{background:#fff;border:1px solid #e1e8f2;border-radius:17px;padding:19px;margin-bottom:15px}.muted{color:#64748b;font-size:13px;line-height:1.6}.row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+button{border:0;border-radius:10px;padding:10px 14px;font-weight:750;cursor:pointer;background:#eaf1ff;color:#16366c}button.good{background:#dcfce7;color:#166534}button.bad{background:#fee2e2;color:#991b1b}button.primary{background:#2563eb;color:#fff}button:disabled{opacity:.5;cursor:not-allowed}
+.notice{padding:13px;background:#eff6ff;border-radius:11px;color:#1e40af;margin-top:13px}.tag{background:#eaf1ff;color:#1d4ed8;border-radius:30px;padding:5px 10px;font-size:12px;font-weight:800}.body{white-space:pre-wrap;line-height:1.8;overflow-wrap:anywhere}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.empty{padding:28px;text-align:center;color:#64748b}
+#dashboard[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="brand">🔐 B.D. Shayari & Katha — Admin Panel</div><div class="muted" style="color:#dbeafe">केवल अधिकृत Admin के लिए</div></header>
+<main>
+  <section class="box">
+    <div class="row"><div><h2 style="margin:0 0 5px">Admin Login</h2><div class="muted">Authorized Gmail: joshibasu12345@gmail.com</div></div><button id="login">Google Login</button></div>
+    <div id="state" class="notice">Admin access के लिए Google Login करें।</div>
+  </section>
+
+  <section id="dashboard" hidden>
+    <div class="box">
+      <div class="row"><div><h2 style="margin:0 0 5px">Publishing Mode</h2><div class="muted">यहाँ से तय करें कि Users की नई रचनाएँ तुरंत Public हों या पहले Approval में जाएँ।</div></div><button id="logout">Logout</button></div>
+      <div class="actions">
+        <button id="autoMode" class="primary">⚡ Auto Public</button>
+        <button id="approvalMode" class="good">🔒 Admin Approval</button>
+      </div>
+      <div id="modeStatus" class="notice">Mode लोड हो रहा है...</div>
+    </div>
+    <div class="box"><h2 style="margin:0 0 5px">Pending Submissions</h2><div class="muted">Approval Mode में आई रचनाएँ यहाँ दिखाई देंगी।</div></div>
+    <div id="pending"><div class="empty">लोड हो रहा है...</div></div>
+  </section>
 </main>
+
 <script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getDatabase,ref,onValue,get,remove,set} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-const firebaseConfig={apiKey: "AIzaSyDiBW9Je14ihjHnOPbFhMVvBiXfJGTj8DA",
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, onValue, get, set, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDiBW9Je14ihjHnOPbFhMVvBiXfJGTj8DA",
   authDomain: "hotel-a9b15.firebaseapp.com",
   databaseURL: "https://hotel-a9b15-default-rtdb.firebaseio.com",
   projectId: "hotel-a9b15",
   storageBucket: "hotel-a9b15.firebasestorage.app",
   messagingSenderId: "515318105630",
   appId: "1:515318105630:web:88e1497bfe51e02aae500f",
-  measurementId: "G-G0YWJ3NXWY"};
-const ADMIN="joshibasu12345@gmail.com",app=initializeApp(firebaseConfig),auth=getAuth(app),db=getDatabase(app),provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});
-const $=id=>document.getElementById(id);let stop=null;
-function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-$("login").onclick=async()=>{try{await signInWithPopup(auth,provider)}catch(e){$("state").textContent=e.message}};
-$("logout").onclick=()=>signOut(auth);
-onAuthStateChanged(auth,user=>{if(stop){stop();stop=null}if(!user){$("dashboard").hidden=true;$("state").textContent="Admin access के लिए Google Login करें।";$("login").hidden=false;return}
-if((user.email||"").toLowerCase()!==ADMIN){$("dashboard").hidden=true;$("login").hidden=true;$("state").innerHTML=`<span class="danger">Access Denied:</span> ${esc(user.email)} Admin नहीं है। कृपया सही Gmail से Login करें।`;signOut(auth);return}
-$("login").hidden=true;$("state").textContent="Verified Admin: "+user.email;$("dashboard").hidden=false;
-stop=onValue(ref(db,"pendingPosts"),snap=>{const items=[];snap.forEach(ch=>items.push({id:ch.key,...ch.val()}));items.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));$("pending").innerHTML=items.length?items.map(p=>`<article class="card"><div class="row"><span class="tag">${p.kind==="shayari"?"शायरी":"कथा"} · ${esc(p.category||"")}</span><span class="muted">${p.createdAt?new Date(p.createdAt).toLocaleString("hi-IN"):""}</span></div><h3>${esc(p.title)}</h3><div class="body">${esc(p.body)}</div><p class="muted">लेखक: ${esc(p.authorName||"")} · ${esc(p.authorEmail||"")} · UID: ${esc(p.uid||"")}</p><div class="actions"><button class="good" data-approve="${p.id}">✓ Approve & Publish</button><button class="bad" data-reject="${p.id}">Reject / Delete</button></div></article>`).join(""):'<div class="empty">कोई Pending रचना नहीं है।</div>'},err=>{$("pending").textContent="Database error: "+err.message});
+  measurementId: "G-G0YWJ3NXWY"
+};
+
+const ADMIN_EMAIL = "joshibasu12345@gmail.com";
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({prompt:"select_account"});
+const $ = id => document.getElementById(id);
+let stopPending = null;
+let stopMode = null;
+
+$("login").onclick = async () => {
+  try { await signInWithPopup(auth,provider); }
+  catch(error) { $("state").textContent = "Login error: " + error.message; }
+};
+$("logout").onclick = async () => { try { await signOut(auth); } catch(e) { alert(e.message); } };
+
+function escapeHtml(value="") {
+  return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function stopListeners() {
+  if (stopPending) { stopPending(); stopPending = null; }
+  if (stopMode) { stopMode(); stopMode = null; }
+}
+onAuthStateChanged(auth, user => {
+  stopListeners();
+  if (!user) {
+    $("dashboard").hidden = true;
+    $("login").hidden = false;
+    $("state").textContent = "Admin access के लिए Google Login करें।";
+    return;
+  }
+  if ((user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    $("dashboard").hidden = true;
+    $("login").hidden = true;
+    $("state").textContent = "Access Denied: " + user.email + " Admin नहीं है।";
+    signOut(auth);
+    return;
+  }
+
+  $("login").hidden = true;
+  $("state").textContent = "Verified Admin: " + user.email;
+  $("dashboard").hidden = false;
+
+  stopMode = onValue(ref(db,"settings/publishingMode"), snap => {
+    const mode = snap.val() === "auto" ? "auto" : "approval";
+    $("modeStatus").textContent = mode === "auto"
+      ? "⚡ Auto Public चालू है — Google Login Users की नई रचनाएँ तुरंत Public होंगी।"
+      : "🔒 Admin Approval चालू है — नई रचनाएँ पहले Pending में जाएँगी।";
+    $("autoMode").className = mode === "auto" ? "good" : "primary";
+    $("approvalMode").className = mode === "approval" ? "good" : "primary";
+  }, error => { $("modeStatus").textContent = "Mode read error: " + error.message; });
+
+  $("autoMode").onclick = async () => {
+    try { await set(ref(db,"settings/publishingMode"),"auto"); }
+    catch(error) { alert("Mode change failed: " + error.message); }
+  };
+  $("approvalMode").onclick = async () => {
+    try { await set(ref(db,"settings/publishingMode"),"approval"); }
+    catch(error) { alert("Mode change failed: " + error.message); }
+  };
+
+  stopPending = onValue(ref(db,"pendingPosts"), snap => {
+    const items = [];
+    snap.forEach(child => items.push({id:child.key,...child.val()}));
+    items.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+    $("pending").innerHTML = items.length ? items.map(p => `
+      <article class="card">
+        <div class="row"><span class="tag">${p.kind === "shayari" ? "❤️ शायरी" : "📖 कथा"} · ${escapeHtml(p.category || "अन्य")}</span><span class="muted">${p.createdAt ? new Date(p.createdAt).toLocaleString("hi-IN") : ""}</span></div>
+        <h3>${escapeHtml(p.title || "बिना शीर्षक")}</h3>
+        <div class="body">${escapeHtml(p.body || "")}</div>
+        <p class="muted">लेखक: ${escapeHtml(p.authorName || "लेखक")} · ${escapeHtml(p.authorEmail || "")}</p>
+        <div class="actions"><button class="good" data-approve="${p.id}">✓ Approve & Publish</button><button class="bad" data-reject="${p.id}">Reject / Delete</button></div>
+      </article>`).join("") : '<div class="empty">कोई Pending रचना नहीं है।</div>';
+  }, error => { $("pending").textContent = "Database error: " + error.message; });
 });
-$("pending").addEventListener("click",async e=>{const a=e.target.closest("[data-approve]"),r=e.target.closest("[data-reject]");if(!a&&!r)return;const id=(a||r).dataset.approve||(a||r).dataset.reject;if(!confirm(a?"इस रचना को Public करना है?":"इस submission को हमेशा के लिए Delete करना है?"))return;try{const pendingRef=ref(db,"pendingPosts/"+id);if(a){const snap=await get(pendingRef);const value=snap.val();if(!value)throw new Error("Submission नहीं मिली");const publicRef=ref(db,"publicPosts/"+id);await set(publicRef,{kind:value.kind,category:value.category,title:value.title,body:value.body,authorName:value.authorName,createdAt:Date.now(),approvedAt:Date.now()});await remove(pendingRef)}else await remove(pendingRef)}catch(err){alert("Action failed: "+err.message)}});
-</script></body></html>
+
+$("pending").addEventListener("click", async event => {
+  const approve = event.target.closest("[data-approve]");
+  const reject = event.target.closest("[data-reject]");
+  if (!approve && !reject) return;
+  const id = (approve || reject).dataset.approve || (approve || reject).dataset.reject;
+  if (!confirm(approve ? "इस रचना को Public करना है?" : "इस submission को Delete करना है?")) return;
+
+  try {
+    const pendingRef = ref(db,"pendingPosts/" + id);
+    if (approve) {
+      const snap = await get(pendingRef);
+      const post = snap.val();
+      if (!post) throw new Error("Pending post नहीं मिली।");
+      const published = {
+        uid: post.uid,
+        authorName: post.authorName || "लेखक",
+        authorEmail: post.authorEmail || "",
+        kind: post.kind,
+        category: post.category || "अन्य",
+        title: post.title,
+        body: post.body,
+        createdAt: post.createdAt || Date.now(),
+        approvedAt: Date.now()
+      };
+      await set(ref(db,"publicPosts/" + id), published);
+      await remove(pendingRef);
+      alert("रचना सफलतापूर्वक Public हो गई।");
+    } else {
+      await remove(pendingRef);
+      alert("Submission Delete हो गई।");
+    }
+  } catch(error) {
+    alert("Action failed: " + error.message);
+  }
+});
+</script>
+</body>
+</html>
