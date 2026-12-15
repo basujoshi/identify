@@ -78,6 +78,8 @@ main{max-width:1120px;margin:24px auto;padding:0 16px}.hero{background:#fff;bord
 
 <script type="module">
 
+const $ = id => document.getElementById(id);
+
 const LANG = {
 en:{
  allPosts:"All Posts",shayari:"Shayari",stories:"Stories",write:"✍️ Submit Your Writing",
@@ -129,13 +131,17 @@ ta:{
  postSuccess:"உங்கள் படைப்பு வெளியிடப்பட்டது! ❤️",sentApproval:"உங்கள் படைப்பு Admin ஒப்புதலுக்கு அனுப்பப்பட்டது.",copySuccess:"படைப்பு நகலெடுக்கப்பட்டது.",shareError:"பகிர/நகலெடுக்க முடியவில்லை.",fillError:"சரியான தலைப்பையும் படைப்பையும் உள்ளிடவும்.",loginRequired:"முதலில் Google Login செய்யவும்.",modeLoading:"Publishing Mode இன்னும் ஏற்றப்படுகிறது.",submitError:"பதிவைச் சமர்ப்பிக்க முடியவில்லை: "
 }
 };
-let currentLanguage = localStorage.getItem("bdsk-language") || "hi";
+let currentLanguage = "hi";
+try {
+  const savedLanguage = localStorage.getItem("bdsk-language");
+  if (["en", "hi", "ne", "ta"].includes(savedLanguage)) currentLanguage = savedLanguage;
+} catch (_) {}
 const tr = key => (LANG[currentLanguage] || LANG.hi)[key] || LANG.hi[key] || key;
 function applyLanguage() {
   document.documentElement.lang = currentLanguage;
   document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = tr(el.dataset.i18n); });
   document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = tr(el.dataset.i18nPlaceholder); });
-  $("languageSelect").value = currentLanguage;
+  if ($("languageSelect")) $("languageSelect").value = currentLanguage;
   $("loginBtn")?.replaceChildren(document.createTextNode(tr("loginNow")));
   if ($("loginNotice")) $("loginNotice").textContent = currentUser ? tr("loginSaved").replace("{email}", currentUser.email || "") : tr("loginPrompt");
   $("search").setAttribute("aria-label", tr("searchPlaceholder"));
@@ -173,7 +179,6 @@ const db = getDatabase(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({prompt:"select_account"});
 
-const $ = id => document.getElementById(id);
 let currentUser = null;
 let allPosts = [];
 let currentView = "all";
