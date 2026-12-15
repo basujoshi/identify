@@ -137,7 +137,7 @@ function applyLanguage() {
   document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = tr(el.dataset.i18nPlaceholder); });
   $("languageSelect").value = currentLanguage;
   $("loginBtn")?.replaceChildren(document.createTextNode(tr("loginNow")));
-  $("loginNotice").textContent = currentUser ? tr("loginSaved").replace("{email}", currentUser.email || "") : tr("loginPrompt");
+  if ($("loginNotice")) $("loginNotice").textContent = currentUser ? tr("loginSaved").replace("{email}", currentUser.email || "") : tr("loginPrompt");
   $("search").setAttribute("aria-label", tr("searchPlaceholder"));
   document.querySelectorAll("[data-cat]").forEach(o => { o.textContent = tr(o.dataset.cat); });
   $("modeHint").textContent = publishingMode === "auto" ? tr("autoHint") : tr("approvalHint");
@@ -145,8 +145,9 @@ function applyLanguage() {
   renderPosts();
 }
 $("languageSelect").addEventListener("change", e => {
-  currentLanguage = LANG[e.target.value] ? e.target.value : "hi";
-  localStorage.setItem("bdsk-language", currentLanguage);
+  const selected = e.currentTarget.value;
+  currentLanguage = Object.prototype.hasOwnProperty.call(LANG, selected) ? selected : "hi";
+  try { localStorage.setItem("bdsk-language", currentLanguage); } catch (_) {}
   applyLanguage();
 });
 
@@ -198,7 +199,8 @@ function getGoogleProfile(user) {
     photoURL: user?.photoURL || google.photoURL || ""
   };
 }
-\nasync function login() {
+
+async function login() {
   try { await signInWithPopup(auth, provider); }
   catch (error) { toast(tr("loginError") + error.message); }
 }
@@ -207,7 +209,7 @@ $("loginBtn").addEventListener("click", login);
 onAuthStateChanged(auth, user => {
   currentUser = user;
   if (user) {
-    $("authArea").innerHTML = `<span style="font-size:13px;margin-right:8px">${escapeHtml(user.displayName || user.email)}</span><button id="logoutBtn">Logout</button>`;
+    $("authArea").innerHTML = `<span style="font-size:13px;margin-right:8px">${escapeHtml(user.displayName || user.email)}</span><button id="logoutBtn">${currentLanguage === "ta" ? "வெளியேறு" : currentLanguage === "ne" ? "लगआउट" : currentLanguage === "en" ? "Logout" : "लॉगआउट"}</button>`;
     $("logoutBtn").onclick = async () => { try { await signOut(auth); } catch(e) { toast(e.message); } };
     $("loginNotice").textContent = tr("loginSaved").replace("{email}", user.email || "");
     // Save Google profile and latest login timestamp for the Admin dashboard.
@@ -234,15 +236,14 @@ onAuthStateChanged(auth, user => {
     $("loginNotice").textContent = tr("loginPrompt");
     $("submitBtn").disabled = true;
     $("myPosts").textContent = tr("myLogin");
+    applyLanguage();
   }
 });
 
 onValue(ref(db, "settings/publishingMode"), snap => {
   publishingMode = snap.val() === "auto" ? "auto" : "approval";
   modeLoaded = true;
-  $("modeHint").textContent = publishingMode === "auto"
-    ? "⚡ Auto Public चालू है: Google Login करके भेजते ही आपकी रचना सभी को दिखेगी।"
-    : "🔒 Admin Approval चालू है: आपकी रचना पहले Admin के पास जाएगी।";
+  $("modeHint").textContent = publishingMode === "auto" ? tr("autoHint") : tr("approvalHint");
   $("submitBtn").textContent = !currentUser ? tr("loginToPost") : publishingMode === "auto" ? tr("submitAuto") : tr("submitApproval");
   $("submitBtn").disabled = !currentUser;
 }, error => {
@@ -357,7 +358,7 @@ function loadMyPosts() {
       ? items.map(p => `<div class="notice">${escapeHtml(p.title)} — <b>${tr("pending")}</b></div>`).join("")
       : tr("noPending");
   }, error => {
-    $("myPosts").textContent = "आपकी submissions नहीं पढ़ सके: " + error.message;
+    $("myPosts").textContent = tr("submitError") + error.message;
   });
 }
 applyLanguage();
